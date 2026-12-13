@@ -3227,27 +3227,40 @@ function initModalBackdropDismissal() {
 
 // Fancy card interactions disabled per Ink static-surface discipline
 
-// --- Connected 5-Station Glowing Navbar Journey Rail (Scroll-Synced & Magnetic Docking) ---
+// --- State-Aware Sticky Header Fallback (for browsers without scroll-state queries) ---
+function initStickyHeaderState() {
+    const header = document.getElementById('siteHeader');
+    if (!header) return;
+    if (window.CSS && CSS.supports && CSS.supports('container-type', 'scroll-state')) {
+        return;
+    }
+    const topOffset = parseFloat(getComputedStyle(header).top) || 0;
+    const observer = new IntersectionObserver(
+        ([entry]) => {
+            header.classList.toggle('is-stuck', entry.intersectionRatio < 1);
+        },
+        {
+            threshold: [1],
+            rootMargin: `-${topOffset + 1}px 0px 0px 0px`
+        }
+    );
+    observer.observe(header);
+}
+
+// --- Clean 5-Feature Navigation Active State & Scroll-Spy Controller ---
 function initNavJourneyRail() {
     const bar = document.getElementById('navJourneyBar');
-    const track = document.getElementById('navRailTrack');
-    const progressEl = document.getElementById('navRailProgress');
-    const orbEl = document.getElementById('navRailOrb');
-    if (!bar || !track || !progressEl || !orbEl) return;
+    if (!bar) return;
 
     const buttons = Array.from(bar.querySelectorAll('.nav-station-btn'));
-    const sockets = buttons.map(b => b.querySelector('.nav-station-socket'));
     if (buttons.length < 2) return;
 
-    let stationPoints = [];
+    let activeStation = 0;
     let scrollAnchors = [0, 600, 1200, 1800, 2400];
-    let targetFloat = 0;
-    let currentFloat = 0;
-    let lerpRate = 0.11;
-    let rafId = null;
     let pinnedStation = null;
     let isProgrammaticScroll = false;
     let programmaticTimer = null;
+    let scrollTicking = false;
 
     function computeScrollMilestones() {
         const winH = window.innerHeight || 800;
@@ -3279,114 +3292,32 @@ function initNavJourneyRail() {
         scrollAnchors = anchors;
     }
 
-    function measureGeometry() {
-        const barRect = bar.getBoundingClientRect();
-        const offsetX = barRect.left + bar.clientLeft;
-        const offsetY = barRect.top + bar.clientTop;
-
-        stationPoints = sockets.map(sock => {
-            if (!sock) return { x: 0, y: 0 };
-            const r = sock.getBoundingClientRect();
-            return {
-                x: (r.left - offsetX) + (r.width / 2),
-                y: (r.top - offsetY) + (r.height / 2)
-            };
-        });
-
-        const first = stationPoints[0];
-        const last = stationPoints[stationPoints.length - 1];
-        if (!first || !last || last.x <= first.x) return;
-
-        track.style.left = `${first.x.toFixed(1)}px`;
-        track.style.top = `${(first.y - 1).toFixed(1)}px`;
-        track.style.bottom = 'auto';
-        track.style.width = `${Math.max(0, last.x - first.x).toFixed(1)}px`;
-
-        computeScrollMilestones();
-        applyOrbVisuals();
-    }
-
-    // Piecewise Scroll-to-Station Transfer Curve:
-    // Glides proportionally across dotted track on scroll, then smoothly docks & fits inside each station socket
-    function scrollYToStationFloat(scrollY) {
-        const lastIdx = buttons.length - 1;
-        if (scrollY <= scrollAnchors[0]) return 0;
-        if (scrollY >= scrollAnchors[lastIdx]) return lastIdx;
-
-        for (let k = 0; k < lastIdx; k++) {
-            const start = scrollAnchors[k];
-            const end = scrollAnchors[k + 1];
-            if (scrollY <= end) {
-                const span = Math.max(1, end - start);
-                const p = (scrollY - start) / span;
-                const dwell = 0.13;
-                if (p <= dwell) return k;
-                if (p >= 1 - dwell) return k + 1;
-
-                const t = (p - dwell) / (1 - 2 * dwell);
-                const smoothT = 0.35 * t + 0.65 * (t * t * (3 - 2 * t));
-                return k + smoothT;
+    function scrollYToStationIdx(scrollY) {
+        let matched = 0;
+        for (let k = 0; k < scrollAnchors.length; k++) {
+            const threshold = k === 0 ? 0 : (scrollAnchors[k - 1] + scrollAnchors[k]) * 0.5;
+            if (scrollY >= threshold) {
+                matched = k;
             }
         }
-        return lastIdx;
+        return Math.max(0, Math.min(buttons.length - 1, matched));
     }
 
-    function applyOrbVisuals() {
-        if (stationPoints.length < 2) return;
-        const maxIdx = stationPoints.length - 1;
-        const clamped = Math.max(0, Math.min(maxIdx, currentFloat));
-        const seg = Math.min(maxIdx - 1, Math.floor(clamped));
-        const frac = clamped - seg;
-
-        const pA = stationPoints[seg];
-        const pB = stationPoints[seg + 1];
-        const orbX = pA.x + (pB.x - pA.x) * frac;
-        const orbY = pA.y + (pB.y - pA.y) * frac;
-
-        const progressWidth = Math.max(0, orbX - stationPoints[0].x);
-        progressEl.style.width = `${progressWidth.toFixed(1)}px`;
-        orbEl.style.transform = `translate3d(${orbX.toFixed(1)}px, ${orbY.toFixed(1)}px, 0)`;
-        orbEl.classList.add('is-ready');
-
-        const nearest = Math.round(clamped);
-        const isDocked = Math.abs(clamped - nearest) < 0.055;
-        const isMoving = Math.abs(targetFloat - currentFloat) > 0.01;
-
-        orbEl.classList.toggle('is-docked', isDocked && !isMoving);
-        orbEl.classList.toggle('is-traveling', isMoving || !isDocked);
-
-        buttons.forEach((btn, idx) => {
-            const sock = sockets[idx];
-            const activeNow = idx === nearest;
-            btn.classList.toggle('is-active', activeNow);
-            btn.setAttribute('aria-current', activeNow ? 'page' : 'false');
-            if (sock) {
-                sock.classList.toggle('is-docked', activeNow && isDocked);
-                sock.classList.toggle('is-passed', idx < nearest || (idx === nearest && !isDocked && clamped > idx + 0.05));
+    function setActiveStation(idx, scrollIntoBar = false) {
+        const clamped = Math.max(0, Math.min(buttons.length - 1, idx));
+        activeStation = clamped;
+        buttons.forEach((btn, i) => {
+            const isCurrent = i === clamped;
+            btn.classList.toggle('is-active', isCurrent);
+            if (isCurrent) {
+                btn.setAttribute('aria-current', 'page');
+                if (scrollIntoBar && bar.scrollWidth > bar.clientWidth) {
+                    btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+                }
+            } else {
+                btn.removeAttribute('aria-current');
             }
         });
-    }
-
-    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    function renderFrame() {
-        const diff = targetFloat - currentFloat;
-        if (prefersReducedMotion || Math.abs(diff) < 0.0015) {
-            currentFloat = targetFloat;
-            applyOrbVisuals();
-            rafId = null;
-            lerpRate = 0.11;
-            return;
-        }
-        currentFloat += diff * lerpRate;
-        applyOrbVisuals();
-        rafId = requestAnimationFrame(renderFrame);
-    }
-
-    function startLoop() {
-        if (!rafId) {
-            rafId = requestAnimationFrame(renderFrame);
-        }
     }
 
     function onScroll() {
@@ -3403,9 +3334,15 @@ function initNavJourneyRail() {
             pinnedStation = null;
         }
 
-        lerpRate = 0.12;
-        targetFloat = scrollYToStationFloat(window.scrollY);
-        startLoop();
+        if (scrollTicking) return;
+        scrollTicking = true;
+        requestAnimationFrame(() => {
+            scrollTicking = false;
+            const nextIdx = scrollYToStationIdx(window.scrollY);
+            if (nextIdx !== activeStation) {
+                setActiveStation(nextIdx, false);
+            }
+        });
     }
 
     window.NexJobNavRail = {
@@ -3415,54 +3352,42 @@ function initNavJourneyRail() {
             isProgrammaticScroll = true;
             clearTimeout(programmaticTimer);
             programmaticTimer = setTimeout(() => { isProgrammaticScroll = false; }, 950);
-            lerpRate = 0.085;
-            targetFloat = clampedIdx;
-            startLoop();
+            setActiveStation(clampedIdx, true);
         },
         pinStation(idx) {
             const clampedIdx = Math.max(0, Math.min(buttons.length - 1, idx));
             pinnedStation = clampedIdx;
-            lerpRate = 0.095;
-            targetFloat = clampedIdx;
-            startLoop();
+            setActiveStation(clampedIdx, true);
         },
         recalculate() {
-            measureGeometry();
+            computeScrollMilestones();
             if (pinnedStation === null) {
-                targetFloat = scrollYToStationFloat(window.scrollY);
-                startLoop();
+                setActiveStation(scrollYToStationIdx(window.scrollY), false);
             }
         }
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', () => {
-        measureGeometry();
+        computeScrollMilestones();
         if (pinnedStation === null) {
-            targetFloat = scrollYToStationFloat(window.scrollY);
-            applyOrbVisuals();
+            setActiveStation(scrollYToStationIdx(window.scrollY), false);
         }
     }, { passive: true });
 
-    if (typeof ResizeObserver !== 'undefined') {
-        const ro = new ResizeObserver(() => measureGeometry());
-        ro.observe(bar);
-        if (bar.parentElement) ro.observe(bar.parentElement);
-    }
-
     if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => measureGeometry());
+        document.fonts.ready.then(() => computeScrollMilestones());
     }
 
-    measureGeometry();
-    currentFloat = targetFloat = scrollYToStationFloat(window.scrollY);
-    applyOrbVisuals();
+    computeScrollMilestones();
+    setActiveStation(scrollYToStationIdx(window.scrollY), false);
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
     await loadUserData();
     updateAuthUI();
     renderDashboard();
+    initStickyHeaderState();
     initNavJourneyRail();
     initScrollAnimations();
     initCapabilitiesJourneyRail();

@@ -73,95 +73,84 @@
 </head>
 <body>
 
-  <!-- Navigation (Sticky Header with Connected 5-Station Glowing Rail) -->
-  <nav class="navbar" id="mainNavbar">
-    <div class="nav-brand-group">
-      <button class="drawer-toggle-btn" onclick="toggleDrawer()" aria-label="Open Candidate Console" title="Candidate Profile & Settings">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="3" y1="12" x2="21" y2="12"></line>
-          <line x1="3" y1="6" x2="21" y2="6"></line>
-          <line x1="3" y1="18" x2="21" y2="18"></line>
-        </svg>
-      </button>
-      <a href="/" class="brand-logo">
-        <svg viewBox="0 0 100 100" fill="none">
-          <rect width="100" height="100" rx="20" fill="#1A1E28"/>
-          <path d="M30 70V30L70 70V30" stroke="#22D3C8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>NexJob</span><span class="brand-badge">AI</span>
-      </a>
-    </div>
-
-    <!-- Major 5 Features Connected Journey Navigation Rail -->
-    <div class="nav-journey-bar" id="navJourneyBar" role="navigation" aria-label="Core capabilities">
-      <div class="nav-rail-track" id="navRailTrack" aria-hidden="true">
-        <div class="nav-rail-dotted"></div>
-        <div class="nav-rail-progress" id="navRailProgress"></div>
+  <!-- Navigation (State-Aware Sticky Header + Clean Segmented Navigation) -->
+  <header class="site-header" id="siteHeader">
+    <nav class="navbar" id="mainNavbar" aria-label="Primary navigation">
+      <div class="nav-brand-group">
+        <button type="button" class="drawer-toggle-btn" onclick="toggleDrawer()" aria-label="Open Candidate Console" title="Candidate Profile & Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <a href="/" class="brand-logo">
+          <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+            <rect width="100" height="100" rx="22" fill="#131926" stroke="rgba(255,255,255,0.12)" stroke-width="3"/>
+            <path d="M30 70V30L70 70V30" stroke="#22D3C8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>NexJob</span><span class="brand-badge">AI</span>
+        </a>
       </div>
 
-      <!-- Glowing Cyan Lighting Point (Glides smoothly on scroll & fits into active station socket) -->
-      <div class="nav-rail-orb is-docked" id="navRailOrb" aria-hidden="true"></div>
+      <!-- Major 5 Features Clean Segmented Pill Navigation -->
+      <div class="nav-journey-bar" id="navJourneyBar" role="navigation" aria-label="Core capabilities">
+        <button type="button" class="nav-station-btn is-active" data-station="0" data-feature="ats" onclick="navToFeature('ats')" title="ATS resume score and missing skills gap" aria-current="page">
+          <span class="nav-station-head">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span class="nav-label-full">ATS Scanner</span>
+            <span class="nav-label-compact">Scanner</span>
+          </span>
+        </button>
 
-      <button type="button" class="nav-station-btn is-active" data-station="0" data-feature="ats" onclick="navToFeature('ats')" title="ATS resume score and missing skills gap" aria-current="page">
-        <span class="nav-station-head">
-          <svg class="icon-svg" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-          <span class="nav-label-full">ATS Scanner</span>
-          <span class="nav-label-compact">Scanner</span>
-        </span>
-        <span class="nav-station-socket is-docked" aria-hidden="true"></span>
-      </button>
+        <button type="button" class="nav-station-btn" data-station="1" data-feature="scan" onclick="navToFeature('scan')" title="6-second recruiter triage simulation">
+          <span class="nav-station-head">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span class="nav-label-full">6s Recruiter Triage</span>
+            <span class="nav-label-compact">6s Triage</span>
+          </span>
+        </button>
 
-      <button type="button" class="nav-station-btn" data-station="1" data-feature="scan" onclick="navToFeature('scan')" title="6-second recruiter triage simulation">
-        <span class="nav-station-head">
-          <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          <span class="nav-label-full">6s Recruiter Triage</span>
-          <span class="nav-label-compact">6s Triage</span>
-        </span>
-        <span class="nav-station-socket" aria-hidden="true"></span>
-      </button>
+        <button type="button" class="nav-station-btn" data-station="2" data-feature="traps" onclick="navToFeature('traps')" title="Interview trap predictor and defense framework">
+          <span class="nav-station-head">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+            <span class="nav-label-full">Interview Traps</span>
+            <span class="nav-label-compact">Traps</span>
+          </span>
+        </button>
 
-      <button type="button" class="nav-station-btn" data-station="2" data-feature="traps" onclick="navToFeature('traps')" title="Interview trap predictor and defense framework">
-        <span class="nav-station-head">
-          <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
-          <span class="nav-label-full">Interview Traps</span>
-          <span class="nav-label-compact">Traps</span>
-        </span>
-        <span class="nav-station-socket" aria-hidden="true"></span>
-      </button>
+        <button type="button" class="nav-station-btn" data-station="3" data-feature="humanizer" onclick="navToFeature('humanizer')" title="AI resume authenticity and humanizer">
+          <span class="nav-station-head">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"/><path d="M12 6a1 1 0 0 0-1 1v4.59l-3.3 3.3a1 1 0 0 0 1.42 1.42l3.59-3.6A1 1 0 0 0 13 12V7a1 1 0 0 0-1-1z"/></svg>
+            <span class="nav-label-full">AI Humanizer</span>
+            <span class="nav-label-compact">Human</span>
+            <span class="nav-station-meta">New</span>
+          </span>
+        </button>
 
-      <button type="button" class="nav-station-btn" data-station="3" data-feature="humanizer" onclick="navToFeature('humanizer')" title="AI resume authenticity and humanizer">
-        <span class="nav-station-head">
-          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"/><path d="M12 6a1 1 0 0 0-1 1v4.59l-3.3 3.3a1 1 0 0 0 1.42 1.42l3.59-3.6A1 1 0 0 0 13 12V7a1 1 0 0 0-1-1z"/></svg>
-          <span class="nav-label-full">AI Humanizer</span>
-          <span class="nav-label-compact">Human</span>
-          <span class="nav-station-meta">New</span>
-        </span>
-        <span class="nav-station-socket" aria-hidden="true"></span>
-      </button>
-
-      <button type="button" class="nav-station-btn" data-station="4" data-feature="mock" onclick="navToFeature('mock')" title="Interactive AI mock interviewer">
-        <span class="nav-station-head">
-          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-          <span class="nav-label-full">Mock Interview</span>
-          <span class="nav-label-compact">Mock</span>
-          <span class="nav-station-meta meta-live">Live</span>
-        </span>
-        <span class="nav-station-socket" aria-hidden="true"></span>
-      </button>
-    </div>
-
-    <div class="nav-actions">
-      <div id="guestTopControls" style="display: flex; align-items: center; gap: 12px;">
-        <span class="guest-status-text">Guest mode</span>
-        <button class="btn-primary" onclick="openAuthModal('login')">Sign in</button>
+        <button type="button" class="nav-station-btn" data-station="4" data-feature="mock" onclick="navToFeature('mock')" title="Interactive AI mock interviewer">
+          <span class="nav-station-head">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            <span class="nav-label-full">Mock Interview</span>
+            <span class="nav-label-compact">Mock</span>
+            <span class="nav-station-meta meta-live">Live</span>
+          </span>
+        </button>
       </div>
-      <div id="userTopControls" style="display: none; align-items: center; gap: 12px;">
-        <span class="status-dot-green"></span>
-        <span id="userDisplayName" style="font-weight: 500; font-size: 0.875rem;">User</span>
-        <button class="avatar-btn" id="userAvatarLetter" onclick="toggleDrawer()">U</button>
+
+      <div class="nav-actions">
+        <div id="guestTopControls" style="display: flex; align-items: center; gap: 12px;">
+          <span class="guest-status-text">Guest mode</span>
+          <button type="button" class="btn-primary" onclick="openAuthModal('login')">Sign in</button>
+        </div>
+        <div id="userTopControls" style="display: none; align-items: center; gap: 12px;">
+          <span class="status-dot-green"></span>
+          <span id="userDisplayName" style="font-weight: 500; font-size: 0.875rem;">User</span>
+          <button type="button" class="avatar-btn" id="userAvatarLetter" onclick="toggleDrawer()">U</button>
+        </div>
       </div>
-    </div>
-  </nav>
+    </nav>
+  </header>
 
   <!-- Main Container -->
   <main class="main-container">
@@ -169,11 +158,28 @@
     <!-- Split Hero Section with Live Coded ATS & 6s Skim Product Preview -->
     <header class="hero-section">
       <div class="hero-copy-col">
+        <div class="hero-eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span>ATS match engine &middot; 6-second triage &middot; Interview defense</span>
+        </div>
         <h1 class="hero-title">Pass the six-second resume skim before you apply</h1>
         <p class="hero-subtitle">Score your resume against any job description, pinpoint missing requirements, prepare answers for interview traps, and keep applications organized in one place.</p>
         <div class="hero-actions">
-          <button type="button" class="btn-primary btn-hero" onclick="navToFeature('ats')">Scan your resume</button>
+          <button type="button" class="btn-primary btn-hero" onclick="navToFeature('ats')">
+            <span>Scan your resume</span>
+            <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
           <button type="button" class="btn-ghost btn-hero" onclick="loadInteractiveDemo('stripe')">Preview Stripe match</button>
+        </div>
+        <div class="hero-trust-row">
+          <span class="hero-trust-item">
+            <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            No signup required to scan
+          </span>
+          <span class="hero-trust-item">
+            <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Zero training on your resume
+          </span>
         </div>
       </div>
 
@@ -181,8 +187,11 @@
         <div class="hero-preview-window">
           <div class="preview-window-bar">
             <div class="preview-role-group">
-              <span class="preview-role-title">Staff Systems Engineer · Stripe</span>
-              <span class="preview-role-meta">Sample scan report</span>
+              <div class="preview-badge-row">
+                <span class="preview-status-dot" aria-hidden="true"></span>
+                <span class="preview-role-title">Staff Systems Engineer &middot; Stripe</span>
+              </div>
+              <span class="preview-role-meta">Live sample scan report</span>
             </div>
             <div class="preview-score-pill">
               <span class="preview-score-num">84%</span>
@@ -219,8 +228,8 @@
           </div>
 
           <div class="preview-window-footer">
-            <span class="preview-footer-meta">6s skim · 2 skill gaps · 3 interview defenses</span>
-            <button type="button" class="preview-footer-btn" onclick="loadInteractiveDemo('stripe')">Load into workbench</button>
+            <span class="preview-footer-meta">6s skim &middot; 2 skill gaps &middot; 3 interview defenses</span>
+            <button type="button" class="preview-footer-btn" onclick="loadInteractiveDemo('stripe')">Load into workbench &rarr;</button>
           </div>
         </div>
       </div>
