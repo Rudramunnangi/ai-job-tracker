@@ -314,4 +314,43 @@ def test_counter_offer_endpoint():
     assert len(data["data"]["templates"]) >= 3
 
 
+def test_send_otp_rejects_smtp_key_with_502(monkeypatch):
+    monkeypatch.setenv("BREVO_API_KEY", "xsmtpsib-invalid-smtp-key")
+    res = client.post("/api/auth/send-otp", json={
+        "email": "new_otp_user@nexjob.ai",
+        "purpose": "signup"
+    })
+    assert res.status_code == 502
+    assert "Email delivery failed" in res.json()["detail"]
+
+
+def test_send_otp_strips_key_and_propagates_brevo_401(monkeypatch):
+    import io
+    import urllib.error
+    import urllib.request
+
+    captured_headers = {}
+
+    def fake_urlopen(req, timeout=8.0):
+        captured_headers.update(req.headers)
+        raise urllib.error.HTTPError(
+            req.full_url,
+            401,
+            "Unauthorized",
+            {},
+            io.BytesIO(b'{"code":"unauthorized","message":"Key not found"}')
+        )
+
+    monkeypatch.setenv("BREVO_API_KEY", '  "xkeysib-test-key"  ')
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+
+    res = client.post("/api/auth/send-otp", json={
+        "email": "new_otp_user_401@nexjob.ai",
+        "purpose": "signup"
+    })
+    assert res.status_code == 502
+    assert captured_headers.get("Api-key") == "xkeysib-test-key"
+
+
+
 

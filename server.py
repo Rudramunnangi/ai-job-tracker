@@ -600,14 +600,58 @@ def init_db():
 init_db()
 
 # --- Brevo HTTPS Email Dispatcher ---
-def send_otp_email(recipient_email: str, otp_code: str, purpose: str):
-    brevo_api_key = os.getenv("BREVO_API_KEY")
-    sender_email = os.getenv("SENDER_EMAIL", "nexjobai.official@gmail.com")
+def _dispatch_brevo_email(recipient_email: str, subject: str, html_content: str, dev_label: str = "OTP", context_tag: str = "DISPATCH") -> bool:
+    """Send a transactional email via Brevo v3 REST API with sanitized env config and detailed error logging."""
+    brevo_api_key = (os.getenv("BREVO_API_KEY") or "").strip().strip('"').strip("'")
+    sender_email = (os.getenv("SENDER_EMAIL") or "nexjobai.official@gmail.com").strip().strip('"').strip("'")
 
     if not brevo_api_key:
-        print(f"\n[DEV FALLBACK - NO BREVO KEY] OTP for {recipient_email}: {otp_code}\n")
-        return
+        safe_label = dev_label.encode("ascii", "ignore").decode("ascii")
+        print(f"\n[DEV FALLBACK - NO BREVO KEY] Email for {recipient_email}: {safe_label}\n")
+        return True
 
+    if brevo_api_key.startswith("xsmtpsib-"):
+        print(
+            f"[BREVO {context_tag} ERROR]: BREVO_API_KEY starts with 'xsmtpsib-' (SMTP key). "
+            "Brevo REST v3 API requires an API key starting with 'xkeysib-'."
+        )
+        return False
+
+    payload = json.dumps({
+        "sender": {"name": "NexJob AI", "email": sender_email},
+        "to": [{"email": recipient_email}],
+        "subject": subject,
+        "htmlContent": html_content
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=payload,
+        headers={
+            "api-key": brevo_api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "NexJobAI/1.0"
+        },
+        method="POST"
+    )
+    try:
+        urllib.request.urlopen(req, timeout=8.0)
+        return True
+    except urllib.error.HTTPError as e:
+        err_body = ""
+        try:
+            err_body = e.read().decode("utf-8", errors="ignore").strip()
+        except Exception:
+            pass
+        print(f"[BREVO {context_tag} ERROR]: HTTP {e.code} {e.reason} | {err_body}")
+        return False
+    except Exception as e:
+        print(f"[BREVO {context_tag} ERROR]: {e}")
+        return False
+
+
+def send_otp_email(recipient_email: str, otp_code: str, purpose: str) -> bool:
     action_text = "complete your registration" if purpose == "signup" else "reset your password"
     subject = "Your NexJob AI Verification Code" if purpose == "signup" else "NexJob AI Password Reset Code"
     
@@ -632,28 +676,16 @@ def send_otp_email(recipient_email: str, otp_code: str, purpose: str):
     </body>
     </html>
     """
-    payload = json.dumps({
-        "sender": {"name": "NexJob AI", "email": sender_email},
-        "to": [{"email": recipient_email}],
-        "subject": subject,
-        "htmlContent": html_content
-    }).encode("utf-8")
-
-    req = urllib.request.Request(
-        "https://api.brevo.com/v3/smtp/email",
-        data=payload,
-        headers={"api-key": brevo_api_key, "Content-Type": "application/json", "Accept": "application/json"},
-        method="POST"
+    return _dispatch_brevo_email(
+        recipient_email=recipient_email,
+        subject=subject,
+        html_content=html_content,
+        dev_label=f"OTP {otp_code}",
+        context_tag="DISPATCH"
     )
-    try:
-        urllib.request.urlopen(req, timeout=5.0)
-    except Exception as e:
-        print(f"[BREVO DISPATCH ERROR]: {e}")
 
 def dispatch_career_alert_email(recipient_email: str, alert_type: str, company: str, role: str, details: dict = None):
     """Dispatches targeted high-priority career event alert emails via Brevo HTTPS API."""
-    brevo_api_key = os.getenv("BREVO_API_KEY")
-    sender_email = os.getenv("SENDER_EMAIL", "nexjobai.official@gmail.com")
     details = details or {}
 
     if alert_type in ("coding_test", "assessment"):
@@ -710,36 +742,19 @@ def dispatch_career_alert_email(recipient_email: str, alert_type: str, company: 
     </html>
     """
 
-    if not brevo_api_key:
-        try:
-            print(f"\n[DEV FALLBACK - NO BREVO KEY] Career Alert for {recipient_email}: {subject}\n")
-        except UnicodeEncodeError:
-            print(f"\n[DEV FALLBACK - NO BREVO KEY] Career Alert for {recipient_email}: {subject.encode('ascii', 'ignore').decode('ascii')}\n")
-        return True
-
-    payload = json.dumps({
-        "sender": {"name": "NexJob AI", "email": sender_email},
-        "to": [{"email": recipient_email}],
-        "subject": subject,
-        "htmlContent": html_content
-    }).encode("utf-8")
-
-    req = urllib.request.Request(
-        "https://api.brevo.com/v3/smtp/email",
-        data=payload,
-        headers={"api-key": brevo_api_key, "Content-Type": "application/json", "Accept": "application/json"},
-        method="POST"
+    sent = _dispatch_brevo_email(
+        recipient_email=recipient_email,
+        subject=subject,
+        html_content=html_content,
+        dev_label=subject,
+        context_tag="ALERT DISPATCH"
     )
-    try:
-        urllib.request.urlopen(req, timeout=5.0)
+    if sent and (os.getenv("BREVO_API_KEY") or "").strip():
         try:
             print(f"[BREVO ALERT SUCCESS] Dispatched alert to {recipient_email}")
         except Exception:
             pass
-        return True
-    except Exception as e:
-        print(f"[BREVO ALERT DISPATCH ERROR]: {e}")
-        return False
+    return sent
 
 def parse_job_email_content(sender: str = "", subject: str = "", body: str = "") -> dict:
     """Deterministic High-Precision (100% Accuracy) ATS & Portal Pattern Parser."""
@@ -1119,7 +1134,17 @@ async def send_otp(payload: SendOTPRequest):
     conn.commit()
     conn.close()
 
-    send_otp_email(email_clean, otp_code, payload.purpose)
+    dispatched = send_otp_email(email_clean, otp_code, payload.purpose)
+    if not dispatched:
+        cleanup_conn = get_db_connection()
+        cleanup_cursor = cleanup_conn.cursor()
+        cleanup_cursor.execute("DELETE FROM otps WHERE email=?", (email_clean,))
+        cleanup_conn.commit()
+        cleanup_conn.close()
+        raise HTTPException(
+            status_code=502,
+            detail="Email delivery failed (mail provider rejected credentials or connection). Please try again shortly."
+        )
     return {"status": "success", "message": f"Verification code sent to {email_clean}."}
 
 @app.post("/api/auth/signup-verify")
